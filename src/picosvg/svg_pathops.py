@@ -47,7 +47,7 @@ _SVG_TO_SKIA_LINE_JOIN = {
 
 def _skia_pts_to_svg(svg_cmd, points) -> SVGCommandGen:
     # pathops.Path gives us sequences of points, flatten 'em
-    yield (svg_cmd, tuple(c for pt in points for c in pt))
+    pass
 
 
 _SKIA_CMD_TO_SVG_CMD = {
@@ -116,7 +116,7 @@ def intersection(
 def difference(
     svg_cmd_seqs: Sequence[SVGCommandSeq], fill_rules: Sequence[str]
 ) -> SVGCommandGen:
-    return _do_pathop(pathops.PathOp.DIFFERENCE, svg_cmd_seqs, fill_rules)
+    pass
 
 
 def remove_overlaps(svg_cmds: SVGCommandSeq, fill_rule: str) -> SVGCommandGen:
@@ -132,10 +132,7 @@ def remove_overlaps(svg_cmds: SVGCommandSeq, fill_rule: str) -> SVGCommandGen:
     References:
         https://oreillymedia.github.io/Using_SVG/extras/ch06-fill-rule.html
     """
-    sk_path = skia_path(svg_cmds, fill_rule=fill_rule)
-    sk_path.simplify(fix_winding=True)
-    assert sk_path.fillType == pathops.FillType.WINDING
-    return svg_commands(sk_path)
+    pass
 
 
 def transform(svg_cmds: SVGCommandSeq, affine: Affine2D) -> SVGCommandGen:
@@ -159,28 +156,7 @@ def stroke(
     using "nonzero" winding rule (otherwise with "evenodd" one may see gaps
     where the sub-paths overlap).
     """
-    cap = _SVG_TO_SKIA_LINE_CAP.get(svg_linecap, None)
-    if cap is None:
-        raise ValueError(f"Unsupported cap {svg_linecap}")
-    join = _SVG_TO_SKIA_LINE_JOIN.get(svg_linejoin, None)
-    if join is None:
-        raise ValueError(f"Unsupported join {svg_linejoin}")
-    # the input path's fill_rule doesn't affect the stroked result so for
-    # simplicity here we assume 'nonzero'
-    sk_path = skia_path(svg_cmds, fill_rule="nonzero")
-    sk_path.stroke(stroke_width, cap, join, stroke_miterlimit, dash_array, dash_offset)
-
-    # nuke any conics that snuck in (e.g. with stroke-linecap="round")
-    sk_path.convertConicsToQuads(tolerance)
-
-    backup = pathops.Path(sk_path)
-    try:
-        sk_path.simplify(fix_winding=True)
-    except pathops.PathOpsError:
-        # skip tricky paths that trigger PathOpsError
-        # https://github.com/googlefonts/picosvg/issues/192
-        sk_path = backup
-    return svg_commands(sk_path)
+    pass
 
 
 def bounding_box(svg_cmds: SVGCommandSeq):
@@ -189,6 +165,4 @@ def bounding_box(svg_cmds: SVGCommandSeq):
 
 def path_area(svg_cmds: SVGCommandSeq, fill_rule: str) -> float:
     """Return the path's absolute area."""
-    sk_path = skia_path(svg_cmds, fill_rule=fill_rule)
-    sk_path.simplify(fix_winding=True)
-    return sk_path.area
+    pass

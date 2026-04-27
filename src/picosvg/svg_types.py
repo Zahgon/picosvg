@@ -95,15 +95,11 @@ def _relative_to_absolute(curr_pos, cmd, args):
 
 
 def _relative_to_absolute_moveto(curr_pos, cmd, args):
-    if cmd in ("M", "m"):
-        return _relative_to_absolute(curr_pos, cmd, args)
-    return (cmd, args)
+    pass
 
 
 def _absolute_to_relative(curr_pos, cmd, args):
-    return _rewrite_coords(
-        lambda cmd: cmd.lower(), lambda curr_scaler: -curr_scaler, curr_pos, cmd, args
-    )
+    pass
 
 
 def _next_pos(curr_pos, cmd, cmd_args) -> Point:
@@ -229,37 +225,7 @@ class SVGShape:
 
     def might_paint(self) -> bool:
         """False if we're sure this shape will not paint. True if it *might* paint."""
-
-        shape = self.apply_style_attribute()
-
-        if shape.display == "none":
-            return False
-
-        def _visible(fill, opacity):
-            return fill != "none" and shape.opacity * opacity != 0
-
-        # if all you do is move the pen around you can't draw
-        if all(c[0].upper() == "M" for c in self.as_cmd_seq()):
-            return False
-
-        # Does it look like the stroke is visible?
-        if _visible(shape.stroke, shape.stroke_opacity) and shape.stroke_width != 0:
-            return True
-
-        # No stroke; if the shape is hidden we can't draw
-        if not _visible(shape.fill, shape.fill_opacity):
-            return False
-
-        # Only shapes with area paint
-        try:
-            return (
-                svg_pathops.path_area(shape.as_cmd_seq(), fill_rule=shape.fill_rule) > 0
-            )
-        except svg_pathops.pathops.PathOpsError:
-            # some tricky paths with very densely packed segments sometimes can trigger a
-            # PathOpsError. We assume they do paint to stay on the safe side.
-            # https://github.com/googlefonts/picosvg/issues/192
-            return True
+        pass
 
     def bounding_box(self) -> Rect:
         x1, y1, x2, y2 = svg_pathops.bounding_box(self.as_cmd_seq())
@@ -292,27 +258,7 @@ class SVGShape:
         return self
 
     def stroke_commands(self, tolerance) -> Generator[SVGCommand, None, None]:
-        dash_array = []
-        if self.stroke_dasharray != "none":
-            dash_array = [
-                float(v) for v in re.split(r"[, ]", self.stroke_dasharray) if v
-            ]
-        # If an odd number of values is provided, then the list of values is repeated
-        # to yield an even number of values: e.g. 5,3,2 => 5,3,2,5,3,2.
-        # https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/stroke-dasharray
-        if len(dash_array) % 2 != 0:
-            dash_array.extend(dash_array)
-
-        return svg_pathops.stroke(
-            self.as_cmd_seq(),
-            self.stroke_linecap,
-            self.stroke_linejoin,
-            self.stroke_width,
-            self.stroke_miterlimit,
-            tolerance,
-            dash_array,
-            self.stroke_dashoffset,
-        )
+        pass
 
     def apply_style_attribute(self, inplace=False) -> "SVGShape":
         """Converts inlined CSS in "style" attribute to equivalent SVG attributes.
@@ -320,34 +266,11 @@ class SVGShape:
         Unsupported attributes for which no corresponding field exists in SVGShape
         dataclass are kept as text in the "style" attribute.
         """
-        target = self
-        if not inplace:
-            target = copy.deepcopy(self)
-        if target.style:
-            attr_types = {
-                f.name.replace("_", "-"): f.type for f in dataclasses.fields(self)
-            }
-            raw_attrs = {}
-            unparsed_style = parse_css_declarations(
-                target.style, raw_attrs, property_names=attr_types.keys()
-            )
-            for attr_name, attr_value in raw_attrs.items():
-                field_name = attr_name.replace("-", "_")
-                field_value = attr_types[attr_name](attr_value)
-                setattr(target, field_name, field_value)
-            target.style = unparsed_style
-        return target
+        pass
 
     def round_floats(self, ndigits: int, inplace=False) -> "SVGShape":
         """Round all floats in SVGShape to given decimal digits."""
-        target = self
-        if not inplace:
-            target = copy.deepcopy(self)
-        for field in dataclasses.fields(target):
-            field_value = getattr(self, field.name)
-            if isinstance(field_value, float):
-                setattr(target, field.name, round(field_value, ndigits))
-        return target
+        pass
 
     def round_multiple(self, multiple_of: float, inplace=False) -> "SVGShape":
         """Round all floats in SVGShape to nearest multiple of multiple_of."""
@@ -377,23 +300,7 @@ class SVGShape:
         or if fill="none", multiply opacity by stroke_opacity and reset the latter.
         If both == "none" or both != "none", return as is.
         """
-        target = self
-        if not inplace:
-            target = copy.deepcopy(self)
-
-        if target.fill == "none" and target.stroke == "none":
-            return target
-
-        default = 1.0
-        for fill_attr, opacity_attr in [
-            ("fill", "stroke_opacity"),
-            ("stroke", "fill_opacity"),
-        ]:
-            if getattr(target, fill_attr) == "none":
-                target.opacity *= getattr(target, opacity_attr)
-                setattr(target, opacity_attr, default)
-
-        return target
+        pass
 
 
 # https://www.w3.org/TR/SVG11/paths.html#PathElement
@@ -418,7 +325,7 @@ class SVGPath(SVGShape, SVGCommandSeq):
         self._add_cmd("M", *args)
 
     def m(self, *args):
-        self._add_cmd("m", *args)
+        pass
 
     def _arc(self, c, rx, ry, x, y, large_arc):
         self._add(path_segment(c, rx, ry, 0, large_arc, 1, x, y))
@@ -427,31 +334,31 @@ class SVGPath(SVGShape, SVGCommandSeq):
         self._arc("A", rx, ry, x, y, large_arc)
 
     def a(self, rx, ry, x, y, large_arc=0):
-        self._arc("a", rx, ry, x, y, large_arc)
+        pass
 
     def H(self, *args):
         self._add_cmd("H", *args)
 
     def h(self, *args):
-        self._add_cmd("h", *args)
+        pass
 
     def V(self, *args):
         self._add_cmd("V", *args)
 
     def v(self, *args):
-        self._add_cmd("v", *args)
+        pass
 
     def L(self, *args):
         self._add_cmd("L", *args)
 
     def l(self, *args):
-        self._add_cmd("L", *args)
+        pass
 
     def C(self, *args):
-        self._add_cmd("C", *args)
+        pass
 
     def Q(self, *args):
-        self._add_cmd("Q", *args)
+        pass
 
     def end(self):
         self._add("Z")
@@ -460,13 +367,7 @@ class SVGPath(SVGShape, SVGCommandSeq):
         return self
 
     def remove_overlaps(self, inplace=False) -> "SVGPath":
-        cmds = svg_pathops.remove_overlaps(self.as_cmd_seq(), fill_rule=self.fill_rule)
-        target = self
-        if not inplace:
-            target = copy.deepcopy(self)
-        # simplified paths follow the 'nonzero' winding rule
-        target.fill_rule = target.clip_rule = "nonzero"
-        return target.update_path(cmds, inplace=True)
+        pass
 
     def __iter__(self):
         return parse_svg_path(self.d, exploded=True)
@@ -512,50 +413,16 @@ class SVGPath(SVGShape, SVGCommandSeq):
         return self
 
     def subpaths(self) -> Tuple[str, ...]:
-        subpaths = [SVGPath()]
-
-        def subpaths_callback(subpath_start, curr_pos, cmd, args, *_unused):
-            if cmd.upper() == "M":
-                subpaths.append(SVGPath())
-            subpaths[-1]._add_cmd(cmd, *args)
-            if cmd.upper() == "Z":
-                subpaths.append(SVGPath())
-            return ((cmd, args),)  # unmodified
-
-        # make all moveto absolute so each subpath is independent from the
-        # precending ones
-        self.absolute_moveto().walk(subpaths_callback)
-
-        return tuple(s.d for s in subpaths if s.d)
+        pass
 
     def remove_empty_subpaths(self, inplace=False) -> "SVGPath":
-        target = self
-        if not inplace:
-            target = copy.deepcopy(self)
-
-        target.d = " ".join(
-            subpath for subpath in self.subpaths() if SVGPath(d=subpath).might_paint()
-        )
-
-        return target
+        pass
 
     def move(self, dx, dy, inplace=False):
         """Returns a new path that is this one shifted."""
 
         def move_callback(subpath_start, curr_pos, cmd, args, *_unused):
-            del subpath_start
-            del curr_pos
-            # Paths must start with an absolute moveto. Relative bits are ... relative.
-            # Shift the absolute parts and call it a day.
-            if cmd.islower():
-                return ((cmd, args),)
-            x_coord_idxs, y_coord_idxs = cmd_coords(cmd)
-            args = list(args)  # we'd like to mutate 'em
-            for x_coord_idx in x_coord_idxs:
-                args[x_coord_idx] += dx
-            for y_coord_idx in y_coord_idxs:
-                args[y_coord_idx] += dy
-            return ((cmd, args),)
+            pass
 
         target = self
         if not inplace:
@@ -565,16 +432,7 @@ class SVGPath(SVGShape, SVGCommandSeq):
 
     def _rewrite_path(self, rewrite_fn, inplace) -> "SVGPath":
         def rewrite_callback(subpath_start, curr_pos, cmd, args, *_):
-            new_cmd, new_cmd_args = rewrite_fn(curr_pos, cmd, args)
-
-            # if we modified cmd to pass *very* close to subpath start snap to it
-            # eliminates issues with not-quite-closed shapes due float imprecision
-            next_pos = _next_pos(curr_pos, new_cmd, new_cmd_args)
-            if next_pos != subpath_start and next_pos.almost_equals(subpath_start):
-                new_cmd, new_cmd_args = _move_endpoint(
-                    curr_pos, new_cmd, new_cmd_args, subpath_start
-                )
-            return ((new_cmd, new_cmd_args),)
+            pass
 
         target = self
         if not inplace:
@@ -588,7 +446,7 @@ class SVGPath(SVGShape, SVGCommandSeq):
 
     def absolute_moveto(self, inplace=False) -> "SVGPath":
         """Returns equivalent path with absolute moveto commands."""
-        return self._rewrite_path(_relative_to_absolute_moveto, inplace)
+        pass
 
     def relative(self, inplace=False) -> "SVGPath":
         """Returns equivalent path with only relative commands."""
@@ -617,26 +475,7 @@ class SVGPath(SVGShape, SVGCommandSeq):
         def expand_shorthand_callback(
             _, curr_pos, cmd, args, prev_pos, prev_cmd, prev_args
         ):
-            short_to_long = {"S": "C", "T": "Q"}
-            if not cmd.upper() in short_to_long:
-                return ((cmd, args),)
-
-            if cmd.islower():
-                cmd, args = _relative_to_absolute(curr_pos, cmd, args)
-
-            # if there is no prev, or a bad prev, control point coincident current
-            new_cp = (curr_pos.x, curr_pos.y)
-            if prev_cmd:
-                if prev_cmd.islower():
-                    prev_cmd, prev_args = _relative_to_absolute(
-                        prev_pos, prev_cmd, prev_args
-                    )
-                if prev_cmd in short_to_long.values():
-                    # reflect 2nd-last x,y pair over curr_pos and make it our first arg
-                    prev_cp = Point(prev_args[-4], prev_args[-3])
-                    new_cp = (2 * curr_pos.x - prev_cp.x, 2 * curr_pos.y - prev_cp.y)
-
-            return ((short_to_long[cmd], new_cp + args),)
+            pass
 
         target = self
         if not inplace:
@@ -648,32 +487,7 @@ class SVGPath(SVGShape, SVGCommandSeq):
         """Replace all arcs with similar cubics"""
 
         def arc_to_cubic_callback(subpath_start, curr_pos, cmd, args, *_):
-            del subpath_start
-            if cmd not in {"a", "A"}:
-                # no work to do
-                return ((cmd, args),)
-
-            (rx, ry, x_rotation, large, sweep, end_x, end_y) = args
-
-            if cmd == "a":
-                end_x += curr_pos.x
-                end_y += curr_pos.y
-            end_pt = Point(end_x, end_y)
-
-            result = []
-            for p1, p2, target in arc_to_cubic(
-                curr_pos, rx, ry, x_rotation, large, sweep, end_pt
-            ):
-                x, y = target
-                if p1 is not None:
-                    assert p2 is not None
-                    x1, y1 = p1
-                    x2, y2 = p2
-                    result.append(("C", (x1, y1, x2, y2, x, y)))
-                else:
-                    result.append(("L", (x, y)))
-
-            return tuple(result)
+            pass
 
         target = self
         if not inplace:
@@ -702,13 +516,7 @@ class SVGPath(SVGShape, SVGCommandSeq):
 
         Also reformat the SVGPath.d string floats with the same rounding.
         """
-        target: SVGPath = super().round_floats(ndigits, inplace=inplace).as_path()
-
-        d, target.d = target.d, ""
-        for cmd, args in parse_svg_path(d):
-            target._add_cmd(cmd, *(round(n, ndigits) for n in args))
-
-        return target
+        pass
 
     def round_multiple(self, multiple_of: float, inplace=False) -> "SVGPath":
         """Round all floats in SVGPath to given decimal digits.
@@ -894,15 +702,7 @@ class _SVGGradient:
 
     def as_user_space_units(self, shape_bbox, inplace=False) -> "_SVGGradient":
         # objectBoundingBox -> userSpaceOnUse
-        target = self
-        if not inplace:
-            target = copy.deepcopy(self)
-        if self.gradientUnits == "objectBoundingBox":
-            target.gradientTransform = Affine2D.compose_ltr(
-                (self.gradientTransform, Affine2D.rect_to_rect(_UNIT_RECT, shape_bbox))
-            )
-            target.gradientUnits = "userSpaceOnUse"
-        return target
+        pass
 
     @classmethod
     def from_element(cls, el, view_box: Rect) -> "_SVGGradient":
@@ -1005,6 +805,4 @@ def intersection(
 
 
 def difference(shapes: Iterable[SVGShape]) -> Generator[SVGCommand, None, None]:
-    return svg_pathops.difference(
-        [s.as_cmd_seq() for s in shapes], [s.clip_rule for s in shapes]
-    )
+    pass

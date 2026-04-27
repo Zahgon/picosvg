@@ -29,10 +29,10 @@ class Point(NamedTuple):
     y: float = 0
 
     def _sub_pt(self, other: "Point") -> "Vector":
-        return Vector(self.x - other.x, self.y - other.y)
+        pass
 
     def _sub_vec(self, other: "Vector") -> "Point":
-        return self.__class__(self.x - other.x, self.y - other.y)
+        pass
 
     def __sub__(self, other: _PointOrVec) -> _PointOrVec:
         """Return a Point or Vector based on the type of other.
@@ -89,11 +89,7 @@ class Vector(NamedTuple):
 
         If clockwise is True, return the other perpendicular vector.
         """
-        # https://mathworld.wolfram.com/PerpendicularVector.html
-        if clockwise:
-            return self.__class__(self.y, -self.x)
-        else:
-            return self.__class__(-self.y, self.x)
+        pass
 
     def norm(self) -> float:
         """Return the vector Euclidean norm (or length or magnitude)."""
@@ -101,22 +97,15 @@ class Vector(NamedTuple):
 
     def unit(self) -> Optional["Vector"]:
         """Return the Unit Vector (of length 1), or None if self is a zero vector."""
-        norm = self.norm()
-        if norm != 0:
-            return self.__class__(self.x / norm, self.y / norm)
-        return None
+        pass
 
     def dot(self, other: "Vector") -> float:
         """Return the Dot Product of self with other vector."""
-        return self.x * other.x + self.y * other.y
+        pass
 
     def projection(self, other: "Vector") -> "Vector":
         """Return the vector projection of self onto other vector."""
-        norm = other.norm()
-        if norm == 0:
-            # it is more helpful for projection onto 0 to be 0 than an error
-            return Vector()
-        return self.dot(other) / norm * other.unit()
+        pass
 
     def almost_equals(
         self, other: "Vector", tolerance=DEFAULT_ALMOST_EQUAL_TOLERANCE
@@ -134,7 +123,7 @@ class Rect(NamedTuple):
 
     def empty(self) -> bool:
         """Return True if the Rect's width or height is 0."""
-        return self.w == 0 or self.h == 0
+        pass
 
     def intersection(self, other: "Rect") -> Optional["Rect"]:
         def _overlap(start1, end1, start2, end2):
@@ -153,11 +142,11 @@ class Rect(NamedTuple):
 
     @property
     def x_max(self) -> float:
-        return self.x + self.w
+        pass
 
     @property
     def y_max(self) -> float:
-        return self.y + self.h
+        pass
 
     def union(self, other: "Rect") -> "Rect":
         x, y = min(self.x, other.x), min(self.y, other.y)

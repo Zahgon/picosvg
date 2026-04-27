@@ -335,16 +335,16 @@ class SVGTraverseContext(NamedTuple):
     attrib: Mapping[str, Any]  # except _ATTRIB_W_CUSTOM_INHERITANCE
 
     def depth(self) -> int:
-        return self.path.count("/") - 1
+        pass
 
     def shape(self) -> SVGShape:
         return from_element(self.element, **self.attrib)
 
     def is_shape(self):
-        return _is_shape(self.element)
+        pass
 
     def is_group(self):
-        return _is_group(self.element)
+        pass
 
 
 class SVG:
@@ -371,37 +371,24 @@ class SVG:
         return self.elements
 
     def _set_element(self, idx: int, el: etree.Element, shapes: Tuple[SVGShape, ...]):
-        self.elements[idx] = (el, shapes)
+        pass
 
     def view_box(self) -> Optional[Rect]:
-        if "viewBox" not in self.svg_root.attrib:
-            # if there is no explicit viewbox try to use width/height
-            w = self.svg_root.attrib.get("width", None)
-            h = self.svg_root.attrib.get("height", None)
-            if w and h:
-                return Rect(0, 0, float(w), float(h))
-            else:
-                return None
-
-        return parse_view_box(self.svg_root.attrib["viewBox"])
+        pass
 
     def _default_tolerance(self):
-        vbox = self.view_box()
-        # Absence of viewBox is unusual
-        if vbox is None:
-            return _DEFAULT_DEFAULT_TOLERENCE
-        return min(vbox.w, vbox.h) * _MAX_PCT_ERROR / 100
+        pass
 
     @property
     def tolerance(self):
-        return self._default_tolerance()
+        pass
 
     def shapes(self):
         """Returns all shapes in order encountered.
 
         Use to operate per-shape; if you want to iterate over graph use breadth_first.
         """
-        return tuple(shape for (_, shapes) in self._elements() for shape in shapes)
+        pass
 
     def bounding_box(self) -> Optional[Rect]:
         """Returns the bounding box of this SVG."""
@@ -426,15 +413,7 @@ class SVG:
 
     def shapes_to_paths(self, inplace=False):
         """Converts all basic shapes to their equivalent path."""
-        if not inplace:
-            svg = self._clone()
-            svg.shapes_to_paths(inplace=True)
-            return svg
-
-        swaps = []
-        for idx, (el, (shape,)) in enumerate(self._elements()):
-            self.elements[idx] = (el, (shape.as_path(),))
-        return self
+        pass
 
     def expand_shorthand(self, inplace=False):
         if not inplace:
@@ -451,26 +430,11 @@ class SVG:
         return self
 
     def _apply_styles(self, el: etree.Element):
-        parse_css_declarations(el.attrib.pop("style", ""), el.attrib)
+        pass
 
     def apply_style_attributes(self, inplace=False):
         """Converts inlined CSS "style" attributes to equivalent SVG attributes."""
-        if not inplace:
-            svg = self._clone()
-            svg.apply_style_attributes(inplace=True)
-            return svg
-
-        if self.elements:
-            # if we already parsed the SVG shapes, apply style attrs and sync tree
-            for shape in self.shapes():
-                shape.apply_style_attribute(inplace=True)
-            self._update_etree()
-
-        # parse all remaining style attributes (e.g. in gradients or root svg element)
-        for el in itertools.chain((self.svg_root,), self.xpath("//svg:*[@style]")):
-            self._apply_styles(el)
-
-        return self
+        pass
 
     def xpath(self, xpath: str, el: etree.Element = None, expected_result_range=None):
         if el is None:
@@ -557,14 +521,7 @@ class SVG:
         """Instantiate reused elements.
 
         https://www.w3.org/TR/SVG11/struct.html#UseElement"""
-        if not inplace:
-            svg = self._clone()
-            svg.resolve_use(inplace=True)
-            return svg
-
-        self._update_etree()
-        self._resolve_use(self.svg_root)
-        return self
+        pass
 
     def _resolve_clip_path(
         self, clip_path_url, transform=Affine2D.identity()
@@ -590,17 +547,10 @@ class SVG:
         return clip
 
     def append_to(self, xpath, el):
-        self._update_etree()
-        self.xpath_one(xpath).append(el)
-        return el
+        pass
 
     def _new_id(self, template):
-        for i in range(1 << 16):
-            potential_id = template % i
-            existing = self.xpath(f'//svg:*[@id="{potential_id}"]')
-            if not existing:
-                return potential_id
-        raise ValueError(f"No free id for {template}")
+        pass
 
     def _traverse(self, next_fn, append_fn, resolve_clip_paths=True):
         frontier = [
@@ -849,236 +799,44 @@ class SVG:
         return (shape, stroke)
 
     def clip_to_viewbox(self, inplace=False):
-        if not inplace:
-            svg = self._clone()
-            svg.clip_to_viewbox(inplace=True)
-            return svg
-
-        self._update_etree()
-
-        view_box = self.view_box()
-
-        # phase 1: dump shapes that are completely out of bounds
-        for el, (shape,) in self._elements():
-            if view_box.intersection(shape.bounding_box()) is None:
-                _safe_remove(el)
-
-        self.elements = None  # force elements to reload
-
-        # phase 2: clip things that are partially out of bounds
-        updates = []
-        for idx, (el, (shape,)) in enumerate(self._elements()):
-            bbox = shape.bounding_box()
-            isct = view_box.intersection(bbox)
-            assert isct is not None, f"We should have already dumped {shape}"
-            if bbox == isct:
-                continue
-            clip_path = (
-                SVGRect(x=isct.x, y=isct.y, width=isct.w, height=isct.h)
-                .as_path()
-                .absolute(inplace=True)
-            )
-            shape = shape.as_path().absolute(inplace=True)
-            shape.update_path(
-                intersection(
-                    (shape, clip_path),
-                    fill_rules=(shape.fill_rule, clip_path.clip_rule),
-                ),
-                inplace=True,
-            )
-            shape.fill_rule = "nonzero"
-            updates.append((idx, el, shape))
-
-        for idx, el, shape in updates:
-            self._set_element(idx, el, (shape,))
-
-        # Update the etree
-        self._update_etree()
-
-        # We may now have useless groups
-        for context in reversed(list(self.depth_first())):
-            if _is_group(context.element):
-                _try_remove_group(context.element)
-
-        return self
+        pass
 
     def evenodd_to_nonzero_winding(self, inplace=False):
-        if not inplace:
-            svg = self._clone()
-            svg.evenodd_to_nonzero_winding(inplace=True)
-            return svg
-
-        for idx, (el, (shape,)) in enumerate(self._elements()):
-            if shape.fill_rule == "evenodd":
-                path = shape.as_path().remove_overlaps(inplace=True)
-                self._set_element(idx, el, (path,))
-
-        return self
+        pass
 
     def round_floats(self, ndigits: int, inplace=False):
-        if not inplace:
-            svg = self._clone()
-            svg.round_floats(ndigits, inplace=True)
-            return svg
-
-        for shape in self.shapes():
-            shape.round_floats(ndigits, inplace=True)
-        return self
+        pass
 
     def remove_empty_subpaths(self, inplace=False):
-        if not inplace:
-            svg = self._clone()
-            svg.remove_empty_subpaths(inplace=True)
-            return svg
-
-        for shape in self.shapes():
-            if isinstance(shape, SVGPath):
-                shape.remove_empty_subpaths(inplace=True)
-
-        return self
+        pass
 
     def remove_unpainted_shapes(self, inplace=False):
-        if not inplace:
-            svg = self._clone()
-            svg.remove_unpainted_shapes(inplace=True)
-            return svg
-
-        self._update_etree()
-
-        remove = []
-        for el, (shape,) in self._elements():
-            if not shape.might_paint():
-                remove.append(el)
-
-        for el in remove:
-            el.getparent().remove(el)
-
-        self.elements = None
-
-        return self
+        pass
 
     def remove_nonsvg_content(self, inplace=False):
-        if not inplace:
-            svg = self._clone()
-            svg.remove_nonsvg_content(inplace=True)
-            return svg
-
-        self._update_etree()
-
-        good_ns = {svgns(), xlinkns()}
-        if self.svg_root.nsmap[None] == svgns():
-            good_ns.add(None)
-
-        el_to_rm = []
-        for el in self.svg_root.getiterator("*"):
-            attr_to_rm = []
-            ns, _ = splitns(el.tag)
-            if ns not in good_ns:
-                el_to_rm.append(el)
-                continue
-            for attr in el.attrib:
-                ns, _ = splitns(attr)
-                if ns not in good_ns:
-                    attr_to_rm.append(attr)
-            for attr in attr_to_rm:
-                del el.attrib[attr]
-
-        for el in el_to_rm:
-            el.getparent().remove(el)
-
-        # Make svg default; destroy anything unexpected
-        good_nsmap = {
-            None: svgns(),
-            "xlink": xlinkns(),
-        }
-        if any(good_nsmap.get(k, None) != v for k, v in self.svg_root.nsmap.items()):
-            self.svg_root = _copy_new_nsmap(self.svg_root, good_nsmap)
-
-        self.elements = None
-
-        return self
+        pass
 
     def remove_processing_instructions(self, inplace=False):
-        if not inplace:
-            svg = SVG(copy.deepcopy(self.svg_root))
-            svg.remove_processing_instructions(inplace=True)
-            return svg
-
-        self._update_etree()
-
-        for el in self.xpath("//processing-instruction()"):
-            el.getparent().remove(el)
-
-        return self
+        pass
 
     def remove_anonymous_symbols(self, inplace=False):
         # No id makes a symbol useless
         # https://github.com/googlefonts/picosvg/issues/46
-        if not inplace:
-            svg = self._clone()
-            svg.remove_anonymous_symbols(inplace=True)
-            return svg
-
-        self._update_etree()
-
-        for el in self.xpath("//svg:symbol[not(@id)]"):
-            el.getparent().remove(el)
-
-        return self
+        pass
 
     def remove_title_meta_desc(self, inplace=False):
-        if not inplace:
-            svg = self._clone()
-            svg.remove_title_meta_desc(inplace=True)
-            return svg
-
-        self._update_etree()
-
-        for tag in ("title", "desc", "metadata", "comment"):
-            for el in self.xpath(f"//svg:{tag}"):
-                el.getparent().remove(el)
-
-        return self
+        pass
 
     def set_attributes(self, name_values, xpath="/svg:svg", inplace=False):
-        if not inplace:
-            svg = self._clone()
-            svg.set_attributes(name_values, xpath=xpath, inplace=True)
-            return svg
-
-        self._update_etree()
-
-        for el in self.xpath(xpath):
-            for name, value in name_values:
-                el.attrib[name] = value
-
-        return self
+        pass
 
     def remove_attributes(self, names, xpath="/svg:svg", inplace=False):
         """Drop things like viewBox, width, height that set size of overall svg"""
-        if not inplace:
-            svg = self._clone()
-            svg.remove_attributes(names, xpath=xpath, inplace=True)
-            return svg
-
-        self._update_etree()
-
-        for el in self.xpath(xpath):
-            _del_attrs(el, *names)
-
-        return self
+        pass
 
     def normalize_opacity(self, inplace=False):
         """Merge '{fill,stroke}_opacity' with generic 'opacity' when possible."""
-        if not inplace:
-            svg = self._clone()
-            svg.normalize_opacity(inplace=True)
-            return svg
-
-        for shape in self.shapes():
-            shape.normalize_opacity(inplace=True)
-
-        return self
+        pass
 
     def _iter_nested_svgs(
         self, root: etree.Element
@@ -1086,70 +844,12 @@ class SVG:
         # This is different from Element.iter("svg") in that we don't yield the root
         # svg element itself, only traverse its children and yield any immediate
         # nested SVGs without traversing the latter's children as well.
-        frontier = deque(root)
-        while frontier:
-            el = frontier.popleft()
-            if _is_redundant(el.tag):
-                continue
-            if strip_ns(el.tag) == "svg":
-                yield el
-            elif len(el) != 0:
-                frontier.extend(el)
+        pass
 
     def _unnest_svg(
         self, svg: etree.Element, parent_width: float, parent_height: float
     ) -> Tuple[etree.Element, ...]:
-        x = float(svg.attrib.get("x", 0))
-        y = float(svg.attrib.get("y", 0))
-        width = float(svg.attrib.get("width", parent_width))
-        height = float(svg.attrib.get("height", parent_height))
-
-        viewport = viewbox = Rect(x, y, width, height)
-        if "viewBox" in svg.attrib:
-            viewbox = parse_view_box(svg.attrib["viewBox"])
-
-        # first recurse to un-nest any nested nested SVGs
-        self._swap_elements(
-            (el, self._unnest_svg(el, viewbox.w, viewbox.h))
-            for el in self._iter_nested_svgs(svg)
-        )
-
-        g = etree.Element(f"{{{svgns()}}}g")
-        g.extend(svg)
-
-        if viewport != viewbox:
-            preserve_aspect_ratio = svg.attrib.get("preserveAspectRatio", "xMidYMid")
-            transform = Affine2D.rect_to_rect(viewbox, viewport, preserve_aspect_ratio)
-        else:
-            transform = Affine2D.identity().translate(x, y)
-
-        if "transform" in svg.attrib:
-            transform = Affine2D.compose_ltr(
-                (transform, Affine2D.fromstring(svg.attrib["transform"]))
-            )
-
-        if transform != Affine2D.identity():
-            g.attrib["transform"] = transform.tostring()
-
-        # non-root svg elements by default have overflow="hidden" which means a clip path
-        # the size of the SVG viewport is applied; if overflow="visible" don't clip
-        # https://www.w3.org/TR/SVG/render.html#OverflowAndClipProperties
-        overflow = svg.attrib.get("overflow", "hidden")
-        if overflow == "visible":
-            return (g,)
-
-        if overflow != "hidden":
-            raise NotImplementedError(f"overflow='{overflow}' is not supported")
-
-        clip_path = etree.Element(
-            f"{{{svgns()}}}clipPath", {"id": self._new_id("nested-svg-viewport-%d")}
-        )
-        clip_path.append(to_element(SVGRect(x=x, y=y, width=width, height=height)))
-        clipped_g = etree.Element(f"{{{svgns()}}}g")
-        clipped_g.attrib["clip-path"] = f"url(#{clip_path.attrib['id']})"
-        clipped_g.append(g)
-
-        return (clip_path, clipped_g)
+        pass
 
     def resolve_nested_svgs(self, inplace=False):
         """Replace nested <svg> elements with equivalent <g> with a transform.
@@ -1165,32 +865,10 @@ class SVG:
         - https://www.w3.org/TR/SVG/coords.html
         - https://www.sarasoueidan.com/blog/nesting-svgs/
         """
-        if not inplace:
-            svg = self._clone()
-            svg.resolve_nested_svgs(inplace=True)
-            return svg
-
-        self._update_etree()
-
-        nested_svgs = list(self._iter_nested_svgs(self.svg_root))
-        if len(nested_svgs) == 0:
-            return
-
-        vb = self.view_box()
-        if vb is None:
-            raise ValueError(
-                "Can't determine root SVG width/height, "
-                "which is required for resolving nested SVGs"
-            )
-
-        self._swap_elements(
-            (el, self._unnest_svg(el, vb.w, vb.h)) for el in nested_svgs
-        )
-
-        return self
+        pass
 
     def _select_gradients(self):
-        return self.xpath(" | ".join(f"//svg:{tag}" for tag in _GRADIENT_CLASSES))
+        pass
 
     def _apply_gradient_translation(self, el: etree.Element):
         assert _is_gradient(el)
@@ -1277,106 +955,12 @@ class SVG:
 
         If result sequence empty then this is a valid picosvg.
         """
-
-        self._update_etree()
-
-        errors = []
-        bad_paths = set()
-
-        path_allowlist = {
-            r"^/svg\[0\]$",
-            r"^/svg\[0\]/defs\[0\]$",
-            r"^/svg\[0\]/defs\[0\]/(linear|radial)Gradient\[\d+\](/stop\[\d+\])?$",
-            r"^/svg\[0\](/(path|g)\[\d+\])+$",
-        }
-        if allow_text:
-            path_allowlist.add(
-                r"^/svg\[0\](/(text|textPath)\[\d+\])+(/(text|tspan|textPath)\[\d+\])*$"
-            )
-        paths_required = {
-            "/svg[0]",
-            "/svg[0]/defs[0]",
-        }
-
-        # Make a list of xpaths with offsets (/svg/defs[0]/..., etc)
-        ids = {}
-        for context in self.breadth_first():
-            if any(context.path.startswith(bp) for bp in bad_paths):
-                continue  # no sense reporting all the children as bad
-
-            if not any((re.match(pat, context.path) for pat in path_allowlist)):
-                if drop_unsupported:
-                    _safe_remove(context.element)
-                else:
-                    errors.append(f"BadElement: {context.path}")
-                    bad_paths.add(context.path)
-                continue
-
-            paths_required.discard(context.path)
-
-            el_id = context.element.attrib.get("id", None)
-            if el_id is not None:
-                if el_id in ids:
-                    errors.append(
-                        f'BadElement: {context.path} reuses id="{el_id}", first seen at {ids[el_id]}'
-                    )
-                ids[el_id] = context.path
-
-        for path in paths_required:
-            errors.append(f"MissingElement: {path}")
-
-        # TODO paths, groups, & gradients should only have specific attributes
-
-        return tuple(errors)
+        pass
 
     def topicosvg(
         self, *, ndigits=3, inplace=False, allow_text=False, drop_unsupported=False
     ):
-        if not inplace:
-            svg = self._clone()
-            svg.topicosvg(
-                ndigits=ndigits,
-                inplace=True,
-                allow_text=allow_text,
-                drop_unsupported=drop_unsupported,
-            )
-            return svg
-
-        self._update_etree()
-
-        # Discard useless content
-        self.remove_nonsvg_content(inplace=True)
-        self.remove_processing_instructions(inplace=True)
-        self.remove_anonymous_symbols(inplace=True)
-        self.remove_title_meta_desc(inplace=True)
-
-        # Simplify things that simplify in isolation
-        self.apply_style_attributes(inplace=True)
-        self.resolve_nested_svgs(inplace=True)
-        self.shapes_to_paths(inplace=True)
-        self.expand_shorthand(inplace=True)
-        self.resolve_use(inplace=True)
-
-        # Simplify things that do not simplify in isolation
-        self.simplify(inplace=True)
-
-        # Tidy up
-        self.evenodd_to_nonzero_winding(inplace=True)
-        self.normalize_opacity(inplace=True)
-        self.absolute(inplace=True)
-        self.round_floats(ndigits, inplace=True)
-
-        # https://github.com/googlefonts/picosvg/issues/269 remove empty subpaths *after* rounding
-        self.remove_empty_subpaths(inplace=True)
-        self.remove_unpainted_shapes(inplace=True)
-
-        violations = self.checkpicosvg(
-            allow_text=allow_text, drop_unsupported=drop_unsupported
-        )
-        if violations:
-            raise ValueError("Unable to convert to picosvg: " + ",".join(violations))
-
-        return self
+        pass
 
     @staticmethod
     def _swap_elements(swaps: Iterable[Tuple[etree.Element, Sequence[etree.Element]]]):
@@ -1443,67 +1027,36 @@ class SVG:
 
     @classmethod
     def parse(cls, file_or_path):
-        if hasattr(file_or_path, "read"):
-            raw_svg = file_or_path.read()
-        else:
-            with open(file_or_path, encoding="utf-8-sig") as f:
-                raw_svg = f.read()
-        return cls.fromstring(raw_svg)
+        pass
 
 
 def _inherit_copy(attrib, child, attr_name):
-    if attr_name in child.attrib:
-        return
-    if attr_name in attrib:
-        child.attrib[attr_name] = attrib[attr_name]
+    pass
 
 
 def _inherit_multiply(attrib, child, attr_name):
-    if attr_name not in attrib and attr_name not in child.attrib:
-        return
-    value = float(attrib.get(attr_name, 1.0))
-    value *= float(child.attrib.get(attr_name, 1.0))
-    child.attrib[attr_name] = ntos(value)
+    pass
 
 
 def _inherit_clip_path(attrib, child, attr_name):
-    clips = sorted(
-        child.attrib.get("clip-path", "").split(",") + [attrib.get("clip-path", "")]
-    )
-    child.attrib["clip-path"] = ",".join([c for c in clips if c])
+    pass
 
 
 def _inherit_nondefault_overflow(attrib, child, attr_name):
-    value = attrib.get(attr_name, "visible")
-    if value != "visible":
-        _inherit_copy(attrib, child, attr_name)
+    pass
 
 
 # https://github.com/googlefonts/picosvg/issues/260
 def _inherit_nondefault_display(attrib, child, attr_name):
-    value = attrib.get(attr_name, "")
-    if value == "none":
-        child.attrib[attr_name] = value
-    else:
-        _inherit_copy(attrib, child, attr_name)
+    pass
 
 
 def _inherit_matrix_multiply(attrib, child, attr_name):
-    transform = Affine2D.identity()
-    if attr_name in attrib:
-        transform = Affine2D.fromstring(attrib[attr_name])
-    if attr_name in child.attrib:
-        transform = Affine2D.compose_ltr(
-            (Affine2D.fromstring(child.attrib[attr_name]), transform)
-        )
-    if transform != Affine2D.identity():
-        child.attrib[attr_name] = transform.tostring()
-    else:
-        del child.attrib[attr_name]
+    pass
 
 
 def _do_not_inherit(*_):
-    return
+    pass
 
 
 _INHERIT_ATTRIB_HANDLERS = {

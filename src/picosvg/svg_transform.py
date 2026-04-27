@@ -60,7 +60,7 @@ class Affine2D(NamedTuple):
 
     @staticmethod
     def flip_y():
-        return Affine2D._flip_y
+        pass
 
     @staticmethod
     def identity():
@@ -124,7 +124,7 @@ class Affine2D(NamedTuple):
         return (self.e, self.f)
 
     def getscale(self) -> Tuple[float, float]:
-        return (self.a, self.d)
+        pass
 
     # https://www.w3.org/TR/SVG11/coords.html#ScalingDefined
     def scale(self, sx, sy=None):
@@ -143,15 +143,15 @@ class Affine2D(NamedTuple):
 
     # Note that andl here is in radians
     def skewx(self, a):
-        return self.matrix(1, 0, tan(a), 1, 0, 0)
+        pass
 
     # Note that angle here is in radians
     def skewy(self, a):
-        return self.matrix(1, tan(a), 0, 1, 0, 0)
+        pass
 
     # Note that angle here is in radians
     def skew(self, xAngle, yAngle):
-        return self.matrix(1, tan(yAngle), tan(xAngle), 1, 0, 0)
+        pass
 
     def determinant(self) -> float:
         return self.a * self.d - self.b * self.c
@@ -225,42 +225,7 @@ class Affine2D(NamedTuple):
         See https://www.w3.org/TR/SVG/coords.html#PreserveAspectRatioAttribute for
         the list of values supported.
         """
-        if src.empty():
-            return cls.identity()
-        if dst.empty():
-            return cls(0, 0, 0, 0, 0, 0)
-
-        # We follow the same process described in the SVG spec for computing the
-        # equivalent scale + translation which maps from viewBox (src) to viewport (dst)
-        # coordinates given the value of preserveAspectRatio.
-        # https://www.w3.org/TR/SVG/coords.html#ComputingAViewportsTransform
-        sx = dst.w / src.w
-        sy = dst.h / src.h
-
-        align, _, meetOrSlice = preserveAspectRatio.lower().strip().partition(" ")
-        if (
-            align not in cls._ALIGN_VALUES
-            or meetOrSlice
-            and meetOrSlice not in cls._MEET_OR_SLICE
-        ):
-            raise ValueError(f"Invalid preserveAspectRatio: {preserveAspectRatio!r}")
-
-        if align != "none":
-            sx = sy = max(sx, sy) if "slice" in meetOrSlice else min(sx, sy)
-
-        tx = dst.x - src.x * sx
-        ty = dst.y - src.y * sy
-
-        if "xmid" in align:
-            tx += (dst.w - src.w * sx) / 2
-        elif "xmax" in align:
-            tx += dst.w - src.w * sx
-        if "ymid" in align:
-            ty += (dst.h - src.h * sy) / 2
-        elif "ymax" in align:
-            ty += dst.h - src.h * sy
-
-        return cls(sx, 0, 0, sy, tx, ty)
+        pass
 
     def almost_equals(
         self, other: "Affine2D", tolerance=DEFAULT_ALMOST_EQUAL_TOLERANCE
@@ -277,15 +242,7 @@ class Affine2D(NamedTuple):
         For reference, see SkMatrix::decomposeScale
         https://github.com/google/skia/blob/e0707b7/src/core/SkMatrix.cpp#L1577-L1597
         """
-        sx = hypot(self.a, self.b)
-        sy = hypot(self.c, self.d)
-        scale = Affine2D(sx, 0, 0, sy, 0, 0)
-        remaining = Affine2D.compose_ltr((scale.inverse(), self))
-        test_compose = Affine2D.compose_ltr((scale, remaining))
-        assert self.almost_equals(
-            test_compose, DECOMPOSITION_ALMOST_EQUAL_TOLERANCE
-        ), f"Failed to extract scale from {self}, parts compose back to {test_compose}"
-        return scale, remaining
+        pass
 
     def decompose_translation(self) -> Tuple["Affine2D", "Affine2D"]:
         """Split affine into a translation and a 2x2 component.
@@ -294,53 +251,7 @@ class Affine2D(NamedTuple):
         consecutively by each gives the same result as mapping the same by the
         original combined affine.
         """
-        affine_prime = self._replace(e=0, f=0)
-        #  no translate? nop!
-        if self.almost_equals(affine_prime):
-            return Affine2D.identity(), affine_prime
-
-        a, b, c, d, e, f = self
-        # We need x`, y` such that matrix a b c d 0 0 yields same
-        # result as x, y with a b c d e f
-        # That is:
-        # 1)  ax` + cy` + 0 = ax + cy + e
-        # 2)  bx` + dy` + 0 = bx + dy + f
-        #                   ^ rhs is a known scalar; we'll call r1, r2
-        # multiply 1) by b/a so when subtracted from 2) we eliminate x`
-        # 1)  bx` + (b/a)cy` = (b/a) * r1
-        # 2) - 1)  bx` - bx` + dy` - (b/a)cy` = r2 - (b/a) * r1
-        #         y` = (r2 - (b/a) * r1) / (d - (b/a)c)
-
-        # for the special case of origin (0,0) the math below could be simplified
-        # futher but I keep the expanded version for clarity sake
-        x, y = (0, 0)
-        r1, r2 = self.map_point((x, y))
-        if not almost_equal(a, 0):
-            y_prime = (r2 - r1 * b / a) / (d - b * c / a)
-
-            # Sub y` into 1)
-            # 1) x` = (r1 - cy`) / a
-            x_prime = (r1 - c * y_prime) / a
-        else:
-            # if a == 0 then above gives div / 0. Take a simpler path.
-            # 1) 0x` + cy` + 0 = 0x + cy + e
-            #    y` = y + e/c
-            y_prime = y + e / c
-            # Sub y` into 2)
-            # 2)  bx` + dy` + 0 = bx + dy + f
-            #      x` = x + dy/b + f/b - dy`/b
-            x_prime = x + (d * y / b) + (f / b) - (d * y_prime / b)
-
-        # basically this says "by how much do I need to pre-translate things so
-        # that when I subsequently apply the 2x2 portion of the original affine
-        # (with the translation zeroed) it'll land me in the same place?"
-        translation = Affine2D.identity().translate(x_prime, y_prime)
-        # sanity check that combining the two affines gives back self
-        test_compose = Affine2D.compose_ltr((translation, affine_prime))
-        assert self.almost_equals(
-            test_compose, DECOMPOSITION_ALMOST_EQUAL_TOLERANCE
-        ), f"Failed to extract translation from {self}, parts compose back to {test_compose}"
-        return translation, affine_prime
+        pass
 
 
 Affine2D._identity = Affine2D(1, 0, 0, 1, 0, 0)

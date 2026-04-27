@@ -44,31 +44,7 @@ flags.DEFINE_bool(
 
 
 def _run(argv):
-    try:
-        input_file = argv[1]
-    except IndexError:
-        input_file = None
-
-    if input_file:
-        svg = SVG.parse(input_file)
-    else:
-        svg = SVG.fromstring(sys.stdin.read())
-
-    # Do the needful
-    svg = svg.topicosvg(
-        allow_text=FLAGS.allow_text, drop_unsupported=FLAGS.drop_unsupported
-    )
-
-    if FLAGS.clip_to_viewbox:
-        svg.clip_to_viewbox(inplace=True)
-
-    output = svg.tostring(pretty_print=True)
-
-    if FLAGS.output_file == "-":
-        print(output)
-    else:
-        with open(FLAGS.output_file, "w") as f:
-            f.write(output)
+    pass
 
 
 def main(argv=None):
